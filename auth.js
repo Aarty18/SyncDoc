@@ -1,12 +1,14 @@
 import { useSyncExternalStore } from 'react'
 import { colorFor } from './colors'
+import { isValidUser, normalizeName } from './validate'
 
 const KEY = 'syncdoc.user.v1'
 const listeners = new Set()
 
 function read() {
   try {
-    return JSON.parse(localStorage.getItem(KEY)) || null
+    const saved = JSON.parse(localStorage.getItem(KEY))
+    return isValidUser(saved) ? saved : null
   } catch {
     return null
   }
@@ -18,8 +20,8 @@ function emit() {
 }
 
 export function signIn({ name, email }) {
-  const clean = name.trim() || 'Guest'
-  user = { name: clean, email: email.trim(), color: colorFor(clean) }
+  const clean = normalizeName(name) || 'Guest'
+  user = { name: clean, email: String(email ?? '').trim(), color: colorFor(clean) }
   try { localStorage.setItem(KEY, JSON.stringify(user)) } catch {}
   emit()
 }
