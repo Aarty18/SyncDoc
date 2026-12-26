@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { isValidDocMeta, LIMITS, normalizeTitle } from './validate'
 
 // Document list (titles, previews, timestamps). The text itself lives in Yjs.
 // Swap these functions for API calls once the server has a database.
@@ -10,7 +11,10 @@ const uid = () => Math.random().toString(36).slice(2, 10)
 function load() {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY))
-    if (Array.isArray(raw)) return raw
+    if (Array.isArray(raw)) {
+      const clean = raw.filter(isValidDocMeta).map((d) => ({ ...d, title: normalizeTitle(d.title), preview: typeof d.preview === 'string' ? d.preview.slice(0, 200) : '' }))
+      if (clean.length) return clean
+    }
   } catch {}
   const now = Date.now()
   return [
@@ -41,7 +45,7 @@ export function getDoc(id) {
 }
 
 export function createDoc(title = 'Untitled document') {
-  const doc = { id: uid(), title, preview: '', updatedAt: Date.now() }
+  const doc = { id: uid(), title: normalizeTitle(title) || 'Untitled document', preview: '', updatedAt: Date.now() }
   docs = [doc, ...docs]
   emit()
   return doc.id
@@ -55,6 +59,7 @@ export function ensureDoc(id) {
 }
 
 export function updateDoc(id, patch) {
+  if (typeof patch.title === 'string') patch = { ...patch, title: patch.title.slice(0, LIMITS.titleMax) }
   docs = docs.map((d) => (d.id === id ? { ...d, ...patch, updatedAt: Date.now() } : d))
   emit()
 }
