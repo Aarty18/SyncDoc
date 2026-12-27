@@ -8,6 +8,7 @@ import { createDoc, deleteDoc, timeAgo, useDocs } from '../lib/store'
 import { signOut, useUser } from '../lib/auth'
 import { initials } from '../lib/colors'
 import { useToast } from '../components/Toast'
+import { LIMITS } from '../lib/validate'
 
 export default function Dashboard() {
   const docs = useDocs()
@@ -45,7 +46,7 @@ export default function Dashboard() {
         <Logo />
         <label className="search">
           <Icon name="search" size={16} />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search documents" aria-label="Search documents" />
+          <input value={query} maxLength={LIMITS.searchMax} onChange={(e) => setQuery(e.target.value)} placeholder="Search documents" aria-label="Search documents" />
         </label>
         <div className="topbar-end">
           <ThemeToggle />
