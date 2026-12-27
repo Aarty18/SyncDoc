@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
@@ -15,6 +15,7 @@ import { useToast } from '../components/Toast'
 import { useUser } from '../lib/auth'
 import { ensureDoc, getDoc, updateDoc } from '../lib/store'
 import { useCollab, usePeers } from '../lib/useCollab'
+import { isValidDocId, LIMITS, normalizeTitle } from '../lib/validate'
 
 const WELCOME = `
 <h1>Welcome to SyncDoc</h1>
@@ -37,6 +38,12 @@ const STATUS = {
 
 export default function DocumentPage() {
   const { id } = useParams()
+  // A mangled link goes back to the document list instead of creating a junk document.
+  if (!isValidDocId(id)) return <Navigate to="/" replace />
+  return <DocumentView id={id} />
+}
+
+function DocumentView({ id }) {
   const navigate = useNavigate()
   const toast = useToast()
   const user = useUser()
@@ -62,12 +69,15 @@ export default function DocumentPage() {
     return () => meta.unobserve(onChange)
   }, [session, id])
 
-  const onTitle = (e) => {
-    const t = e.target.value
+  const saveTitle = (t) => {
     setTitle(t)
     updateDoc(id, { title: t })
     session?.ydoc.getMap('meta').set('title', t)
   }
+  // While typing: drop line breaks and cap the length. On leaving the box: trim,
+  // and never leave a document without a name.
+  const onTitle = (e) => saveTitle(e.target.value.replace(/[\r\n\t]+/g, ' ').slice(0, LIMITS.titleMax))
+  const onTitleBlur = () => saveTitle(normalizeTitle(title) || 'Untitled document')
 
   const peers = usePeers(session?.provider)
   const everyone = session?.provider ? peers : [{ clientId: 0, me: true, ...user }]
@@ -89,7 +99,7 @@ export default function DocumentPage() {
         <button className="icon-btn" onClick={() => navigate('/')} aria-label="Back to documents" title="Back to documents">
           <Icon name="back" />
         </button>
-        <input className="title-input" value={title} onChange={onTitle} placeholder="Untitled document" aria-label="Document title" />
+        <input className="title-input" value={title} maxLength={LIMITS.titleMax} onChange={onTitle} onBlur={onTitleBlur} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} placeholder="Untitled document" aria-label="Document title" />
         <div className="doc-top-end">
           <span className={'status status-' + s.tone} role="status">
             <i className="dot" />
